@@ -10,6 +10,7 @@ import (
 
 	"github.com/kuetix/engine"
 	"github.com/kuetix/engine/engine/domain"
+	"github.com/kuetix/engine/engine/domain/issues"
 	"github.com/kuetix/kue"
 	"github.com/kuetix/kue/modules"
 	"github.com/kuetix/logger"
@@ -65,6 +66,7 @@ func main() {
 
 	response := engine.RunWorkflow("production", options)
 
+	verbose := hasVerboseFlag(os.Args)
 	var errs = make(map[string]interface{})
 	for _, res := range response {
 		if res.Response != nil {
@@ -98,6 +100,10 @@ func main() {
 				}
 			} else {
 				if s, ok := res.Response.(string); ok {
+					// Keep whatever follows (e.g. "Error: ...") on its own line.
+					if s != "" && !strings.HasSuffix(s, "\n") {
+						s += "\n"
+					}
 					fmt.Printf("%s", s)
 				} else {
 					fmt.Printf("%s", JsonResponse(res.Response))
@@ -109,7 +115,10 @@ func main() {
 			for _, i := range res.Error.Errors() {
 				if len(i.Errors) > 0 {
 					err := i.Errors[0]
-					s := err.Error()
+					s := rootCause(err)
+					if verbose {
+						s = strings.TrimSpace(err.Error())
+					}
 					if _, ok := errs[s]; !ok {
 						errs[s] = i
 						if s != "" {
@@ -129,6 +138,37 @@ func main() {
 			}
 		}
 	}
+}
+
+// rootCause digs through the engine's wrapped issues and returns the message
+// of the innermost error — the one the user can act on. The engine decorates
+// every failure with the workflow trace and options map ("Error in …
+// transition: <msg> with trace: …"); that detail is only shown with -v/--debug.
+func rootCause(err error) string {
+	switch e := err.(type) {
+	case *issues.Issues:
+		if e != nil {
+			for n := len(e.Issues) - 1; n >= 0; n-- {
+				if msg := rootCause(e.Issues[n]); msg != "" {
+					return msg
+				}
+			}
+		}
+		return ""
+	case *issues.Issue:
+		if e != nil {
+			for n := len(e.Errors) - 1; n >= 0; n-- {
+				if msg := rootCause(e.Errors[n]); msg != "" {
+					return msg
+				}
+			}
+			return strings.TrimSpace(e.Error())
+		}
+		return ""
+	case nil:
+		return ""
+	}
+	return strings.TrimSpace(err.Error())
 }
 
 // hasVerboseFlag reports whether the invocation asked for verbose or debug

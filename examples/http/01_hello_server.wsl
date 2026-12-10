@@ -1,0 +1,37 @@
+module hello_server
+
+extends consts
+import api/http
+
+// Smallest HTTP server: a container wires it up.
+//   Cors     - CORS policy (required before serving)
+//   Routes   - registers the routes (workflows in handlers/)
+//   Listener - binds the port (fails at once if it is busy)
+//   Server   - `go`: serves in the background until Ctrl-C
+//
+// Run from this directory:   kue run 01_hello_server.wsl port=8080
+//   curl localhost:8080/hello
+//   curl localhost:8080/hello/anar
+container hello_server {
+  bean Cors {
+    action api/http/http.SetupCORS(options: $cors)
+  }
+
+  bean Routes needs Cors {
+    action api/http/http.RegisterRoutes(
+      modulesPath: ".",
+      workflowsPath: $args.workflowDir,
+      version: "example",
+      buildTime: "now",
+      groups: $routes
+    )
+  }
+
+  bean Listener {
+    action api/http/http.Listen(port: $args.port??"8080")
+  }
+
+  bean Server go needs Routes {
+    action api/http/http.Serve(listener: $bean.Listener)
+  }
+}

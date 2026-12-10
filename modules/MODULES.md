@@ -18,3 +18,10 @@ The std packages compiled into this kue binary. Edit `modules/modules.yaml` and 
 | `decision` | `github.com/kuetix/std-decision` | Rule and condition evaluation transitions |
 | `push` | `github.com/kuetix/std-push` | Push notification delivery transitions |
 | `social-oauth` | `github.com/kuetix/social-oauth` | Social sign-in (OAuth authorization code) transitions |
+| `amqp` | `github.com/kuetix/std-amqp` | AMQP (RabbitMQ) publish/consume transitions |
+| `fs` | `github.com/kuetix/std-fs` | Filesystem transitions |
+| `kahadb` | `github.com/kuetix/std-kahadb` | KahaDB-backed store transitions |
+| `authenticator` | `github.com/kuetix/authenticator` | Authenticator (Redis-backed) transitions |
+| `reqlimit` | `github.com/kuetix/reqlimit` | Request rate-limiting transitions |
+| `gateway` | `github.com/kuetix/std-gateway` | Messaging gateway transitions (AMQP / STOMP bridging) |
+| `broker` | `github.com/kuetix/std-broker` | Message broker (kqm) transitions composed from the std packages |

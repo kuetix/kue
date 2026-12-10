@@ -1,0 +1,9 @@
+module hello_container_swsl
+
+import services/common
+
+container hello
+
+bean Config = services/common/response.Response(value: {name: "kue", env: "test"}, statusCode: 200)
+bean Audit = services/common/debug.Log(message: "swsl container fixture booting")
+bean Greeting = services/common/response.Response(value: $bean.Config, statusCode: 200)

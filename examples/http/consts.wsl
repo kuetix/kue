@@ -1,0 +1,20 @@
+// Shared constants for the examples (loaded with `extends consts`).
+const {
+    routes: {
+        "/hello": [
+            {"method": "GET", "workflow": "handlers/hello.wsl"}
+        ],
+        "/hello/{name}": [
+            {"method": "GET", "workflow": "handlers/hello.wsl", "require": {"url": ["name"]}}
+        ],
+        "/echo": [
+            {"method": "POST", "workflow": "handlers/echo.wsl"}
+        ]
+    },
+    cors: {
+        "AllowedMethods": ["GET", "POST", "OPTIONS"],
+        "AllowedHeaders": ["Origin", "Content-Type", "Accept"],
+        "AllowCredentials": false,
+        "MaxAge": 12
+    }
+}

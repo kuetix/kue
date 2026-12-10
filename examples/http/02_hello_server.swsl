@@ -1,0 +1,21 @@
+module hello_server_swsl
+
+import api/http
+
+// SWSL has no `extends`, so this file carries its own constants.
+const {
+    routes: {
+        "/hello": [{"method": "GET", "workflow": "handlers/hello.wsl"}],
+        "/hello/{name}": [{"method": "GET", "workflow": "handlers/hello.wsl", "require": {"url": ["name"]}}]
+    },
+    cors: {"AllowedMethods": ["GET", "OPTIONS"], "AllowedHeaders": ["Origin", "Accept"], "AllowCredentials": false, "MaxAge": 12}
+}
+
+// The same server as 01_hello_server.wsl, in SWSL: one line per bean.
+//   kue run 02_hello_server.swsl port=8080
+container hello_server_swsl
+
+bean Cors = api/http/http.SetupCORS(options: $cors)
+bean Routes needs Cors = api/http/http.RegisterRoutes(modulesPath: ".", workflowsPath: $args.workflowDir, version: "example", buildTime: "now", groups: $routes)
+bean Listener = api/http/http.Listen(port: $args.port??"8080")
+bean Server go needs Routes = api/http/http.Serve(listener: $bean.Listener)

@@ -1,0 +1,6 @@
+module hello_container_bad
+
+container bad {
+  bean A { action services/common/response.Response(value: $bean.B, statusCode: 200) }
+  bean B { action services/common/response.Response(value: $bean.A, statusCode: 200) }
+}

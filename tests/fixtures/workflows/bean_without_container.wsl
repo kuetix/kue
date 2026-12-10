@@ -1,0 +1,12 @@
+module bean_without_container
+
+import services/common
+
+// Reads $bean.Config but no container is declared or booted: must fail, not run on null.
+workflow main {
+  start: Say
+  state Say {
+    action services/common/response.Response(value: {config: $bean.Config}, statusCode: 200) as R
+    end ok
+  }
+}

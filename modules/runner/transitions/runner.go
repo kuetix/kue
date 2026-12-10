@@ -14,9 +14,11 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -70,7 +72,7 @@ func (rt *runnerTransitions) RunCommand(command map[string]interface{}, config m
 
 	target, extraArgs := targetAndArgs(command, config, options)
 	if strings.TrimSpace(target) == "" {
-		r.Error = fmt.Errorf("nothing to run — usage: kue run <file.wsl | org/name | project-dir> [key=value ...]")
+		r.Error = fmt.Errorf("nothing to run — usage: kue run <file.wsl | embedded:<path> | org/name | project-dir> [key=value ...]")
 		return
 	}
 
@@ -126,6 +128,16 @@ func (rt *runnerTransitions) RunCommand(command map[string]interface{}, config m
 		return
 	}
 
+	// 1.8. Embedded path — a workflow compiled into this binary
+	// (`kue run embedded:cli/startup.wsl`, or a .wsl/.swsl path that is not on
+	// disk but exists in the embedded workflows).
+	if rel, explicit, found := embeddedTarget(target); found {
+		return rt.runEmbedded(target, rel, extraArgs, checkOnly, force, asJSON)
+	} else if explicit {
+		r.Error = fmt.Errorf("no embedded workflow %q — embedded workflows are under %s/ in this kue build", strings.TrimPrefix(strings.TrimPrefix(target, "embedded:"), "embed:"), embeddedRoot)
+		return
+	}
+
 	// 2/3. Resolve to a WSL/SWSL file on disk (local path or registry download).
 	var (
 		wfPath string
@@ -139,7 +151,7 @@ func (rt *runnerTransitions) RunCommand(command map[string]interface{}, config m
 			return
 		}
 		if _, serr := os.Stat(abs); serr != nil {
-			r.Error = fmt.Errorf("workflow file not found: %s", target)
+			r.Error = fmt.Errorf("workflow file not found: %s (not on disk, and not an embedded workflow)", target)
 			return
 		}
 		wfPath = abs
@@ -178,6 +190,12 @@ func (rt *runnerTransitions) RunCommand(command map[string]interface{}, config m
 		return
 	}
 
+	// kue runs the engine from its own cache dir, so a workflow that refers to
+	// files next to itself (handlers, templates) needs to know where it lives.
+	// Registry downloads are cache files: they get no workflowDir.
+	if meta == nil && !hasArg(extraArgs, "workflowDir") {
+		extraArgs = append(extraArgs, "workflowDir="+filepath.Dir(wfPath))
+	}
 	res := rt.execWorkflow(wfPath, extraArgs)
 	if asJSON {
 		r.Success = res.Success
@@ -198,6 +216,13 @@ func (rt *runnerTransitions) RunCommand(command map[string]interface{}, config m
 // directory containing the empty modules/ + workflows/ dirs the engine's
 // path helpers expect.
 func (rt *runnerTransitions) execWorkflow(wfPath string, args []string) runResult {
+	return rt.exec(wfPath, args, false)
+}
+
+// exec runs one workflow through the nested engine. With embedded set, name is
+// a path inside the embedded workflows (relative to embeddedRoot) and the
+// engine reads it from embeddedFS instead of the disk.
+func (rt *runnerTransitions) exec(name string, args []string, embedded bool) runResult {
 	runDir := filepath.Join(kue.HomeDir, kue.CacheDir, "run")
 	_ = os.MkdirAll(filepath.Join(runDir, "modules"), 0o755)
 	_ = os.MkdirAll(filepath.Join(runDir, "workflows"), 0o755)
@@ -208,21 +233,145 @@ func (rt *runnerTransitions) execWorkflow(wfPath string, args []string) runResul
 	}
 	defer func() { _ = os.Chdir(prevWD) }()
 
-	start := time.Now()
-	responses := engine.RunWorkflow("production", &domain.Options{
+	opts := &domain.Options{
 		EngineName: "kue-run",
 		ConfigName: "engine",
 		Quiet:      true,
 		Amount:     1,
 		Retry:      1,
-		Workflow:   wfPath,
+		Workflow:   name,
 		Args:       args,
 		Context:    map[string]interface{}{},
 		Config:     &domain.Config{},
-	})
+	}
+	if embedded {
+		opts.EmbedFS = embeddedFS
+		opts.EmbedFSRootPath = embeddedRoot
+	} else if dir := argValue(args, "workflowDir"); dir != "" {
+		// a workflow file on disk can refer to its siblings by name
+		// (`action container infra` finds infra.wsl next to it)
+		if fsys, ok := os.DirFS(dir).(fs.ReadFileFS); ok {
+			opts.EmbedFS = fsys
+		}
+	}
+	start := time.Now()
+	responses := engine.RunWorkflow("production", opts)
 	out := bestResponse(responses)
 	out.DurationMs = time.Since(start).Milliseconds()
 	return out
+}
+
+// embeddedFS / embeddedRoot are the workflows compiled into this binary. They
+// are variables so tests can substitute an in-memory FS.
+var (
+	embeddedFS   fs.ReadFileFS = &kue.WorkflowsFS
+	embeddedRoot               = kue.WorkflowsFSPath
+)
+
+// UseEmbeddedWorkflows makes `kue run embedded:<path>` read from fsys (rooted
+// at root) instead of the workflows compiled into this binary. It is the hook
+// for a build that embeds its own workflows, and for tests. The returned func
+// restores the previous source.
+func UseEmbeddedWorkflows(fsys fs.ReadFileFS, root string) (restore func()) {
+	prevFS, prevRoot := embeddedFS, embeddedRoot
+	embeddedFS, embeddedRoot = fsys, root
+	return func() { embeddedFS, embeddedRoot = prevFS, prevRoot }
+}
+
+// embeddedTarget resolves target to a workflow inside the embedded workflows.
+// rel is its path relative to the embedded root, with extension. explicit is
+// true when the target used the `embedded:` / `embed:` prefix, so the caller
+// can report "not found" instead of falling back to disk or the registry.
+//
+// Without a prefix only a .wsl/.swsl path qualifies, and only when it does not
+// exist on disk, so a registry name (`org/name`, no extension) is never
+// mistaken for an embedded path and a real file always wins.
+func embeddedTarget(target string) (rel string, explicit, found bool) {
+	t := strings.TrimSpace(target)
+	for _, prefix := range []string{"embedded:", "embed:"} {
+		if strings.HasPrefix(t, prefix) {
+			t = strings.TrimPrefix(t, prefix)
+			explicit = true
+			break
+		}
+	}
+	if !explicit {
+		if !isWorkflowFile(t) {
+			return "", false, false
+		}
+		if _, err := os.Stat(t); err == nil {
+			return "", false, false
+		}
+	}
+	for _, seg := range strings.Split(filepath.ToSlash(t), "/") {
+		if seg == ".." {
+			return "", explicit, false
+		}
+	}
+	// normalise: no leading slash, and an optional leading root dir
+	t = strings.TrimPrefix(path.Clean("/"+t), "/")
+	t = strings.TrimPrefix(t, embeddedRoot+"/")
+	if t == "" || t == "." {
+		return "", explicit, false
+	}
+	for _, cand := range []string{t, t + ".wsl", t + ".swsl"} {
+		if !isWorkflowFile(cand) {
+			continue
+		}
+		if st, err := fs.Stat(embeddedFS, path.Join(embeddedRoot, cand)); err == nil && !st.IsDir() {
+			return cand, explicit, true
+		}
+	}
+	return "", explicit, false
+}
+
+// runEmbedded checks and runs a workflow (or container) from the embedded
+// workflows. It follows the same steps as a file on disk.
+func (rt *runnerTransitions) runEmbedded(target, rel string, args []string, checkOnly, force, asJSON bool) (r domain.FlowStepResult) {
+	actions, err := rt.embeddedActions(rel)
+	if err != nil {
+		r.Error = fmt.Errorf("workflow does not validate: %w", err)
+		return
+	}
+	missing := unresolvedModules(actions)
+	if checkOnly {
+		r.Success = true
+		r.Response = checkReport(target, "embedded:"+rel, nil, actions, missing, asJSON)
+		return
+	}
+	if len(missing) > 0 && !force {
+		r.Error = fmt.Errorf(
+			"cannot run %s: %d action module(s) not linked into this kue build: %s\n"+
+				"  run `kue modules` to see what is available, or re-run with --force to try anyway",
+			target, len(missing), strings.Join(missing, ", "),
+		)
+		return
+	}
+	res := rt.exec(rel, args, true)
+	r.Success = res.Success
+	if asJSON {
+		b, _ := json.MarshalIndent(res, "", "  ")
+		r.Response = string(b)
+	} else {
+		r.Response = humanResult(res)
+	}
+	if !res.Success && res.Error != "" {
+		r.Error = fmt.Errorf("%s", res.Error)
+	}
+	return
+}
+
+// embeddedActions parses an embedded workflow on a throwaway engine that reads
+// from embeddedFS, and returns every action it references.
+func (rt *runnerTransitions) embeddedActions(rel string) ([]workflow.WorkflowAction, error) {
+	app := rt.Ctx.Engine.GetApplication()
+	app.EmbedFS = embeddedFS
+	app.EmbedFSRootPath = embeddedRoot
+	eng, ok := workflow.NewWorkflowEngine(app.EngineName, app).(*workflow.Engine)
+	if !ok {
+		return nil, fmt.Errorf("unexpected engine type")
+	}
+	return eng.GetWorkflowActions(rel)
 }
 
 // workflowActions parses wfPath through the engine's standard WSL/SWSL
@@ -984,13 +1133,23 @@ func isWorkflowFile(s string) bool {
 
 var wslStateBlock = regexp.MustCompile(`(?m)^\s*state\s+[A-Za-z_]\w*\s*\{`)
 
+// A WSL container declares `bean Name ... {`; an SWSL container has one line
+// per bean, `bean Name ... = mod/class.Method(`.
+var (
+	wslBeanBlock = regexp.MustCompile(`(?m)^\s*bean\s+[A-Za-z_]\w*[^=\n]*\{`)
+	swslBeanLine = regexp.MustCompile(`(?m)^\s*bean\s+[A-Za-z_]\w*[^=\n]*=\s*[\w./-]+\(`)
+)
+
 // workflowExt guesses the on-disk extension for downloaded workflow content,
 // since the registry doesn't record the source format. Every WSL workflow
 // declares explicit `state X {` blocks; SWSL never does and instead uses `->`
 // chaining / `<-` error binding.
 func workflowExt(content string) string {
-	if wslStateBlock.MatchString(content) {
+	if wslStateBlock.MatchString(content) || wslBeanBlock.MatchString(content) {
 		return ".wsl"
+	}
+	if swslBeanLine.MatchString(content) {
+		return ".swsl"
 	}
 	if strings.Contains(content, "->") || strings.Contains(content, "<-") {
 		return ".swsl"
@@ -1015,4 +1174,24 @@ func short(h string) string {
 func mustCwd() string {
 	wd, _ := os.Getwd()
 	return wd
+}
+
+// argValue returns the value of a key=value pair in args, or "".
+func argValue(args []string, key string) string {
+	for _, a := range args {
+		if v, ok := strings.CutPrefix(a, key+"="); ok {
+			return v
+		}
+	}
+	return ""
+}
+
+// hasArg reports whether args already carries a key=value pair for key.
+func hasArg(args []string, key string) bool {
+	for _, a := range args {
+		if strings.HasPrefix(a, key+"=") {
+			return true
+		}
+	}
+	return false
 }

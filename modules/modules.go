@@ -4,15 +4,22 @@
 package modules
 
 import (
+	AuthenticatorModule "github.com/kuetix/authenticator/modules"
 	di "github.com/kuetix/container"
 	"github.com/kuetix/kue/modules/shared"
+	ReqlimitModule "github.com/kuetix/reqlimit/modules"
 	SocialOauthModule "github.com/kuetix/social-oauth/modules"
 	StdAiModule "github.com/kuetix/std-ai/modules"
+	StdAmqpModule "github.com/kuetix/std-amqp/modules"
 	StdAuthModule "github.com/kuetix/std-auth/modules"
+	StdBrokerModule "github.com/kuetix/std-broker/modules"
 	StdCliModule "github.com/kuetix/std-cli/modules"
 	StdDecisionModule "github.com/kuetix/std-decision/modules"
+	StdFsModule "github.com/kuetix/std-fs/modules"
+	StdGatewayModule "github.com/kuetix/std-gateway/modules"
 	StdHttpModule "github.com/kuetix/std-http/modules"
 	StdJsondbModule "github.com/kuetix/std-jsondb/modules"
+	StdKahadbModule "github.com/kuetix/std-kahadb/modules"
 	StdMysqlModule "github.com/kuetix/std-mysql/modules"
 	StdPushModule "github.com/kuetix/std-push/modules"
 	StdRedisModule "github.com/kuetix/std-redis/modules"
@@ -41,6 +48,13 @@ func Enable() {
 	StdDecisionModule.Enable()
 	StdPushModule.Enable() // builds on std-core + std-decision
 	SocialOauthModule.Enable()
+	StdAmqpModule.Enable()
+	StdFsModule.Enable()
+	StdKahadbModule.Enable()
+	AuthenticatorModule.Enable()
+	ReqlimitModule.Enable()
+	StdGatewayModule.Enable()
+	StdBrokerModule.Enable() // composes core, http, auth, kahadb, fs, gateway, reqlimit, decision, ai, jsondb
 	if shared.TemplateManagerInstance == nil {
 		_ = shared.InitializeTemplateManager("", "", "", "")
 	}

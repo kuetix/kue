@@ -261,3 +261,23 @@ func TestHumanResult(t *testing.T) {
 		t.Fatalf("failure:\n%s", s)
 	}
 }
+
+func TestHasArg(t *testing.T) {
+	args := []string{"port=80", "workflowDir=/x"}
+	if !hasArg(args, "workflowDir") || !hasArg(args, "port") {
+		t.Error("existing keys must be found")
+	}
+	if hasArg(args, "work") || hasArg(nil, "port") {
+		t.Error("prefix of a key, or no args, must not match")
+	}
+}
+
+func TestArgValue(t *testing.T) {
+	args := []string{"port=80", "workflowDir=/a=b"}
+	if got := argValue(args, "workflowDir"); got != "/a=b" {
+		t.Errorf("got %q, want the whole value after the first '='", got)
+	}
+	if argValue(args, "work") != "" || argValue(nil, "port") != "" {
+		t.Error("a key prefix or no args must give an empty value")
+	}
+}

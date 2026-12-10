@@ -1,0 +1,51 @@
+module app
+
+import services/common
+
+// Containers composed from a workflow, in one runnable file.
+//
+//   kue run examples/containers/composed/app.wsl
+//
+//   1. `app` (this file's own container) boots first: Settings.
+//   2. `main` starts and boots ANOTHER container, `infra` (infra.wsl, next to
+//      this file), with `action container infra`. Its beans are then readable.
+//   3. `Report` reads beans from both containers.
+//   4. When `main` ends, the container it booted (`infra`) shuts down with it,
+//      then `app`: every destroy hook runs, newest first.
+//
+// `action container <name>` can be repeated, and the container it boots can have
+// its own beans only (a bean's factory is a transition; a bean cannot boot a
+// sub-workflow or another container).
+container app {
+  bean Settings {
+    action services/common/response.Response(value: {service: "orders", env: "dev"}, statusCode: 200)
+    destroy services/common/debug.Log(message: "app: close Settings")
+  }
+}
+
+workflow main {
+  start: BootInfra
+
+  state BootInfra {
+    action container infra
+    on success -> Report
+    on fail -> Failed
+  }
+
+  state Report {
+    action services/common/response.Response(
+      value: {
+        service: $bean.Settings.service,
+        env: $bean.Settings.env,
+        database: $bean.Database,
+        clock: $bean.Clock
+      },
+      statusCode: 200
+    ) as R
+    end ok
+  }
+
+  state Failed {
+    end fail
+  }
+}

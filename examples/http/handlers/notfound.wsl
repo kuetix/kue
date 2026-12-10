@@ -1,0 +1,11 @@
+workflow notfound {
+  start: Reply
+
+  state Reply {
+    action services/common/response.Response(
+      value: {error: "no such route", path: "<<http.path>>"},
+      statusCode: 404
+    ) as R
+    end fail
+  }
+}

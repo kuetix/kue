@@ -282,3 +282,33 @@ func TestPostJSONStatusMapping(t *testing.T) {
 		t.Fatal("expected error for 400 response")
 	}
 }
+
+func TestPostLogin_UnreachableHostReturnsErrorNotPanic(t *testing.T) {
+	// Port 1 refuses connections: every attempt is a transport error, so no
+	// response exists. This used to nil-deref in a deferred resp.Close check.
+	_, err := PostLogin("127.0.0.1:1", "u", "p")
+	if err == nil {
+		t.Fatal("expected an error for an unreachable host")
+	}
+}
+
+func TestPostLogin_StatusAndSuccess(t *testing.T) {
+	status := http.StatusUnauthorized
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"token":"abc"}`))
+	}))
+	defer srv.Close()
+
+	if _, err := PostLogin(srv.URL, "u", "p"); err == nil {
+		t.Fatal("expected error for 401")
+	}
+	status = http.StatusOK
+	data, err := PostLogin(srv.URL, "u", "p")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if data["token"] != "abc" {
+		t.Fatalf("unexpected data: %#v", data)
+	}
+}

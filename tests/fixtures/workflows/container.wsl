@@ -1,0 +1,20 @@
+module hello_container
+
+import services/common
+
+// A container: beans boot in dependency order, independent ones concurrently.
+// Greeting references $bean.Config, so it waits for Config; Audit has no
+// dependencies and boots in the same wave as Config.
+container hello {
+  bean Config {
+    action services/common/response.Response(value: {name: "kue", env: "test"}, statusCode: 200)
+  }
+
+  bean Audit {
+    action services/common/debug.Log(message: "container fixture booting")
+  }
+
+  bean Greeting {
+    action services/common/response.Response(value: $bean.Config, statusCode: 200)
+  }
+}

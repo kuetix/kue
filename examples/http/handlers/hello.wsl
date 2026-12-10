@@ -1,0 +1,11 @@
+workflow hello {
+  start: Reply
+
+  state Reply {
+    action services/common/response.Response(
+      value: {message: "hello from kue", path: "<<http.path>>", name: "<<url.name ?? 'world'>>"},
+      statusCode: 200
+    ) as R
+    end ok
+  }
+}

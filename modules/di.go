@@ -20,59 +20,125 @@ import (
 
 func init() {
 	di.Boot()
-	di.DependencyInjection["add"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"add"+"/"+"add", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "add", Impl: transitionsAdd.NewAddTransition()}
-		})
+	{
+		prev := di.DependencyInjection["add"]
+		di.DependencyInjection["add"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"add"+"/"+"add", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "add", Impl: transitionsAdd.NewAddTransition()}
+			})
+		}
 	}
-	di.DependencyInjection["auth"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"auth"+"/"+"auth", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "auth", Impl: transitionsAuth.NewAuthTransition()}
-		})
+	{
+		prev := di.DependencyInjection["auth"]
+		di.DependencyInjection["auth"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"auth"+"/"+"auth", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "auth", Impl: transitionsAuth.NewAuthTransition()}
+			})
+		}
 	}
-	di.DependencyInjection["config"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"config"+"/"+"config", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "config", Impl: transitionsConfig.NewConfigTransition()}
-		})
+	{
+		prev := di.DependencyInjection["config"]
+		di.DependencyInjection["config"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"config"+"/"+"config", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "config", Impl: transitionsConfig.NewConfigTransition()}
+			})
+		}
 	}
-	di.DependencyInjection["create"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"create"+"/"+"create", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "create", Impl: transitionsCreate.NewCreateTransition()}
-		})
+	{
+		prev := di.DependencyInjection["create"]
+		di.DependencyInjection["create"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"create"+"/"+"create", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "create", Impl: transitionsCreate.NewCreateTransition()}
+			})
+		}
 	}
-	di.DependencyInjection["install"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"install"+"/"+"install", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "install", Impl: transitionsInstall.NewInstallTransition()}
-		})
+	{
+		prev := di.DependencyInjection["install"]
+		di.DependencyInjection["install"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"install"+"/"+"install", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "install", Impl: transitionsInstall.NewInstallTransition()}
+			})
+		}
 	}
-	di.DependencyInjection["pkg"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"pkg"+"/"+"pkg", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "pkg", Impl: transitionsPkg.NewPkgTransition()}
-		})
+	{
+		prev := di.DependencyInjection["pkg"]
+		di.DependencyInjection["pkg"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"pkg"+"/"+"pkg", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "pkg", Impl: transitionsPkg.NewPkgTransition()}
+			})
+		}
 	}
-	di.DependencyInjection["project"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"project"+"/"+"project", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "project", Impl: transitionsProject.NewProjectTransition()}
-		})
+	{
+		prev := di.DependencyInjection["project"]
+		di.DependencyInjection["project"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"project"+"/"+"project", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "project", Impl: transitionsProject.NewProjectTransition()}
+			})
+		}
 	}
-	di.DependencyInjection["runner"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"runner"+"/"+"runner", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "runner", Impl: transitionsRunner.NewRunnerTransitions()}
-		})
+	{
+		prev := di.DependencyInjection["runner"]
+		di.DependencyInjection["runner"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"runner"+"/"+"runner", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "runner", Impl: transitionsRunner.NewRunnerTransitions()}
+			})
+		}
 	}
-	di.DependencyInjection["search"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"search"+"/"+"search", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "search", Impl: transitionsSearch.NewSearchTransition()}
-		})
+	{
+		prev := di.DependencyInjection["search"]
+		di.DependencyInjection["search"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"search"+"/"+"search", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "search", Impl: transitionsSearch.NewSearchTransition()}
+			})
+		}
 	}
-	di.DependencyInjection["templates"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"templates"+"/"+"templates", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "templates", Impl: transitionsTemplates.NewTemplatesTransition()}
-		})
+	{
+		prev := di.DependencyInjection["templates"]
+		di.DependencyInjection["templates"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"templates"+"/"+"templates", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "templates", Impl: transitionsTemplates.NewTemplatesTransition()}
+			})
+		}
 	}
-	di.DependencyInjection["workflow"] = func(name string) {
-		di.ToResolve(defines.TransitionPrefix+"workflow"+"/"+"workflow", func() interface{} {
-			return workflow.ServiceTransitionMapping{ServiceName: name, Name: "workflow", Impl: transitionsWorkflow.NewWorkflowTransition()}
-		})
+	{
+		prev := di.DependencyInjection["workflow"]
+		di.DependencyInjection["workflow"] = func(name string) {
+			if prev != nil {
+				prev(name)
+			}
+			di.ToResolve(defines.TransitionPrefix+"workflow"+"/"+"workflow", func() interface{} {
+				return workflow.ServiceTransitionMapping{ServiceName: name, Name: "workflow", Impl: transitionsWorkflow.NewWorkflowTransition()}
+			})
+		}
 	}
 }

@@ -101,3 +101,53 @@ modules:
     alias: SocialOauthModule
     enabled: true
     description: Social sign-in (OAuth authorization code) transitions
+
+  - name: amqp
+    go_module: github.com/kuetix/std-amqp
+    import_path: github.com/kuetix/std-amqp/modules
+    alias: StdAmqpModule
+    enabled: true
+    description: AMQP (RabbitMQ) publish/consume transitions
+
+  - name: fs
+    go_module: github.com/kuetix/std-fs
+    import_path: github.com/kuetix/std-fs/modules
+    alias: StdFsModule
+    enabled: true
+    description: Filesystem transitions
+
+  - name: kahadb
+    go_module: github.com/kuetix/std-kahadb
+    import_path: github.com/kuetix/std-kahadb/modules
+    alias: StdKahadbModule
+    enabled: true
+    description: KahaDB-backed store transitions
+
+  - name: authenticator
+    go_module: github.com/kuetix/authenticator
+    import_path: github.com/kuetix/authenticator/modules
+    alias: AuthenticatorModule
+    enabled: true
+    description: Authenticator (Redis-backed) transitions
+
+  - name: reqlimit
+    go_module: github.com/kuetix/reqlimit
+    import_path: github.com/kuetix/reqlimit/modules
+    alias: ReqlimitModule
+    enabled: true
+    description: Request rate-limiting transitions
+
+  - name: gateway
+    go_module: github.com/kuetix/std-gateway
+    import_path: github.com/kuetix/std-gateway/modules
+    alias: StdGatewayModule
+    enabled: true
+    description: Messaging gateway transitions (AMQP / STOMP bridging)
+
+  - name: broker
+    go_module: github.com/kuetix/std-broker
+    import_path: github.com/kuetix/std-broker/modules
+    alias: StdBrokerModule
+    enabled: true
+    description: Message broker (kqm) transitions composed from the std packages
+    note: composes core, http, auth, kahadb, fs, gateway, reqlimit, decision, ai, jsondb

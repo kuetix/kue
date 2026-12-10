@@ -47,26 +47,12 @@ func TestExpectedPackagesAreLinked(t *testing.T) {
 	}
 }
 
-// knownUnresolvable documents transitions that carry metadata (so `kue
-// transitions` lists them) but cannot actually run, because of the DI
-// namespace collision pinned by TestKnownAuthNamespaceCollision. Remove an
-// entry here once the collision is fixed.
-var knownUnresolvable = map[string]bool{
-	"auth/bff":      true,
-	"auth/jwt":      true,
-	"auth/mfa":      true,
-	"auth/password": true,
-}
-
 // TestEveryTransitionResolves guards the DI wiring: every namespace/class that
 // reports metadata must also be resolvable through the container, otherwise a
 // workflow calling it fails at runtime with an unresolved action.
 func TestEveryTransitionResolves(t *testing.T) {
 	for ns, classes := range boot.MetaFunctionCache {
 		for class := range classes {
-			if knownUnresolvable[ns+"/"+class] {
-				continue
-			}
 			key := defines.TransitionPrefix + ns + "/" + class
 			if !di.CanResolve(key) {
 				t.Errorf("%s/%s: metadata present but %q does not resolve in the DI container", ns, class, key)
@@ -75,22 +61,15 @@ func TestEveryTransitionResolves(t *testing.T) {
 	}
 }
 
-// TestKnownAuthNamespaceCollision pins a pre-existing bug: kue's own CLI
-// transition registers di.DependencyInjection["auth"] (transition/auth/auth),
-// and std-auth registers the same map key for transition/auth/{bff,jwt,mfa,
-// password}. The map key collides, kue's init runs last, and std-auth's auth
-// transitions become unresolvable even though `kue transitions` advertises
-// them. If this test starts failing, the collision was fixed — delete this
-// test and the knownUnresolvable entries above.
-func TestKnownAuthNamespaceCollision(t *testing.T) {
-	if !di.CanResolve(defines.TransitionPrefix + "auth/auth") {
-		t.Fatal("transition/auth/auth (kue CLI login) should resolve")
-	}
-	for class := range knownUnresolvable {
-		key := defines.TransitionPrefix + class
-		if di.CanResolve(key) {
-			t.Fatalf("%s now resolves — the auth namespace collision looks fixed; "+
-				"remove TestKnownAuthNamespaceCollision and the knownUnresolvable map", key)
+// TestAuthNamespaceShared guards the fix for the old "auth" DI namespace
+// collision: kue's own CLI transition (auth/auth) and std-auth's transitions
+// (auth/{bff,jwt,mfa,passkey,password}) share one namespace, and all of them
+// must resolve. Generated di.go files chain onto earlier registrations rather
+// than replacing them.
+func TestAuthNamespaceShared(t *testing.T) {
+	for _, class := range []string{"auth", "bff", "jwt", "mfa", "passkey", "password"} {
+		if !di.CanResolve(defines.TransitionPrefix + "auth/" + class) {
+			t.Errorf("transition/auth/%s does not resolve — the shared auth namespace is broken", class)
 		}
 	}
 }

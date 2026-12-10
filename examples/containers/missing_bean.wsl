@@ -1,0 +1,28 @@
+module missing_bean
+
+import services/common
+
+// FAILS ON PURPOSE.
+//
+//   kue run examples/containers/missing_bean.wsl
+//
+// `main` reads $bean.Config, but this file declares no container, and nothing
+// else booted one. Instead of running with a silent null, the step fails:
+//
+//   $bean.Config: no booted container provides it (a container declared in the
+//   same file is booted automatically; otherwise boot one first, ...)
+//
+// Fixes: declare the container in this file (see mixed.wsl), boot it earlier in
+// a solution with `action container <name>`, or give the read a default
+// (see bean_with_default.wsl).
+workflow main {
+  start: Say
+
+  state Say {
+    action services/common/response.Response(
+      value: {config: $bean.Config},
+      statusCode: 200
+    ) as R
+    end ok
+  }
+}

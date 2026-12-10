@@ -1,0 +1,11 @@
+workflow echo {
+  start: Reply
+
+  state Reply {
+    action services/common/response.Response(
+      value: {received: "<<json.message ?? 'nothing'>>", method: "<<http.method>>"},
+      statusCode: 201
+    ) as R
+    end ok
+  }
+}

@@ -1,0 +1,68 @@
+module mixed
+
+import services/common
+
+// A container and a workflow in ONE file.
+//
+// Run:   kue run examples/containers/mixed.wsl
+//        kue run examples/containers/mixed.wsl user=anar
+//
+// What happens:
+// (Always write bean reads as $bean.X: that form is what orders the boot.)
+//
+//   1. the container boots: Config and Audit are independent, so they boot
+//      together; Banner waits for Config (it reads $bean.Config);
+//   2. `main` runs and reads the beans as $bean.X; the lazy bean Report is
+//      only built when `main` first reads it;
+//   3. the container shuts down: each bean's `destroy` hook runs, in reverse
+//      build order.
+// `kue run` prints the workflow's result.
+container app {
+  // singleton, built at boot
+  bean Config {
+    action services/common/response.Response(
+      value: {app: "mixed-example", env: "dev"},
+      statusCode: 200
+    )
+    destroy services/common/debug.Log(message: "destroy Config")
+  }
+
+  // independent of Config: boots in the same wave
+  bean Audit {
+    action services/common/debug.Log(message: "audit bean booted")
+  }
+
+  // depends on Config only through $bean.Config
+  bean Banner {
+    action services/common/response.Response(
+      value: {title: $bean.Config.app},
+      statusCode: 200
+    )
+  }
+
+  // lazy: built the first time something reads $bean.Report
+  bean Report lazy {
+    action services/common/response.Response(
+      value: {generated: true, env: $bean.Config.env},
+      statusCode: 200
+    )
+    destroy services/common/debug.Log(message: "destroy Report")
+  }
+}
+
+workflow main {
+  start: Greet
+
+  state Greet {
+    action services/common/response.Response(
+      value: {
+        user: "<<args.user ?? 'guest'>>",
+        banner: $bean.Banner,
+        config: $bean.Config,
+        report: $bean.Report
+      },
+      statusCode: 200
+    ) as R
+    end ok
+  }
+}

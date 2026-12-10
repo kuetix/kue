@@ -1,0 +1,37 @@
+module custom_404
+
+extends consts
+import api/http
+
+// Same server as 01, plus a workflow that answers unmatched paths. The catch-all
+// is only wired when SetNotFoundWorkflow ran before RegisterRoutes, so Routes
+// declares `needs NotFound`.
+//   kue run 03_custom_404.wsl port=8080
+//   curl -i localhost:8080/nope     -> 404 {"success":false,"data":{"error":"no such route",...}}
+container custom_404 {
+  bean Cors {
+    action api/http/http.SetupCORS(options: $cors)
+  }
+
+  bean NotFound {
+    action api/http/http.SetNotFoundWorkflow(workflowPath: "handlers/notfound.wsl")
+  }
+
+  bean Routes needs Cors, NotFound {
+    action api/http/http.RegisterRoutes(
+      modulesPath: ".",
+      workflowsPath: $args.workflowDir,
+      version: "example",
+      buildTime: "now",
+      groups: $routes
+    )
+  }
+
+  bean Listener {
+    action api/http/http.Listen(port: $args.port??"8080")
+  }
+
+  bean Server go needs Routes {
+    action api/http/http.Serve(listener: $bean.Listener)
+  }
+}

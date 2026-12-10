@@ -1,0 +1,15 @@
+module infra
+
+import services/common
+
+// Shared infrastructure beans. Not run on its own here: app.wsl boots it.
+container infra {
+  bean Database {
+    action services/common/response.Response(value: {dsn: "mem://orders", pool: 4}, statusCode: 200)
+    destroy services/common/debug.Log(message: "infra: close Database")
+  }
+
+  bean Clock {
+    action services/common/response.Response(value: {tz: "UTC"}, statusCode: 200)
+  }
+}

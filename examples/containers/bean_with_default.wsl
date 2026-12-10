@@ -1,0 +1,21 @@
+module bean_with_default
+
+import services/common
+
+// Reading a bean that may not be there: give the read a default with `??`.
+//
+//   kue run examples/containers/bean_with_default.wsl
+//
+// No container is booted here, so $bean.Config is empty and the default is used.
+// Declare the container in this file and the real bean wins instead.
+workflow main {
+  start: Say
+
+  state Say {
+    action services/common/response.Response(
+      value: {config: $bean.Config??"built-in defaults"},
+      statusCode: 200
+    ) as R
+    end ok
+  }
+}

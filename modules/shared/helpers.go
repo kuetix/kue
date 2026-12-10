@@ -172,7 +172,6 @@ func PostLogin(baseHost, username, password string) (map[string]interface{}, err
 	var err error
 	var body []byte
 	var requestBody []byte
-	var base string
 	var url string
 	payload := map[string]string{
 		"username": username,
@@ -182,27 +181,25 @@ func PostLogin(baseHost, username, password string) (map[string]interface{}, err
 	if err != nil {
 		return nil, err
 	}
-	urls := make([]string, 2)
-	ur := strings.TrimPrefix(baseHost, "http")
-	if strings.Contains(ur, "s://") {
-		base = strings.TrimPrefix(ur, "s://")
-	}
-	if strings.Contains(ur, "://") {
-		base = strings.TrimPrefix(ur, "://")
-	}
-	urls[0] = "https://" + base
-	urls[1] = "http://" + base
-	var resp *http.Response
-	defer func() {
-		if !resp.Close {
-			_ = resp.Body.Close()
+	// Strip any http(s):// scheme (case-insensitive) and trailing slash; the
+	// login is then tried over https first, then http.
+	base := strings.TrimSpace(baseHost)
+	for _, scheme := range []string{"https://", "http://"} {
+		if len(base) >= len(scheme) && strings.EqualFold(base[:len(scheme)], scheme) {
+			base = base[len(scheme):]
+			break
 		}
-	}()
+	}
+	base = strings.TrimRight(base, "/")
+	urls := []string{"https://" + base, "http://" + base}
+	var resp *http.Response
+	// Try https first, then http. Stop at the first host that answers at all
+	// (any status); a transport error falls through to the next scheme. The
+	// body is already read and closed by postLoginDoRequest.
 	for _, url = range urls {
-		resp = nil
 		url = strings.TrimRight(url, "/") + "/auth/login"
 		resp, body, err = postLoginDoRequest(url, requestBody)
-		if resp != nil && (resp.StatusCode >= 200 || resp.StatusCode < 300) {
+		if resp != nil {
 			break
 		}
 	}

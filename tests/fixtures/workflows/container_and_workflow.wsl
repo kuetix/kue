@@ -1,0 +1,23 @@
+module container_and_workflow
+
+import services/common
+
+// One file: a container plus a workflow. The container boots first, `main`
+// reads its beans, and the container shuts down when `main` ends.
+container app {
+  bean Config {
+    action services/common/response.Response(value: {name: "kue", env: "test"}, statusCode: 200)
+  }
+}
+
+workflow main {
+  start: Greet
+
+  state Greet {
+    action services/common/response.Response(
+      value: {greeting: "hello", config: $bean.Config},
+      statusCode: 200
+    ) as R
+    end ok
+  }
+}
