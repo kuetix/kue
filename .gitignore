@@ -49,3 +49,6 @@ runtime/log/
 # OS
 .DS_Store
 Thumbs.db
+
+vendor
+/vendor/
